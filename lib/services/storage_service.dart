@@ -8,15 +8,18 @@ class StorageService {
     try {
       final fileName = '${DateTime.now().millisecondsSinceEpoch}_${file.name}';
       final path = '$folder/$fileName';
-      final bytes = file.bytes!;
+      final bytes = file.bytes;
+      if (bytes == null) {
+        print('❌ File bytes are null. Upload aborted.');
+        return null;
+      }
 
       await SupabaseConfig.client.storage
           .from(_bucketName)
           .uploadBinary(path, bytes);
 
-      final url = SupabaseConfig.client.storage
-          .from(_bucketName)
-          .getPublicUrl(path);
+      final url =
+          SupabaseConfig.client.storage.from(_bucketName).getPublicUrl(path);
 
       return url;
     } catch (e) {
@@ -24,7 +27,8 @@ class StorageService {
     }
   }
 
-  Future<List<String>> uploadMultipleFiles(List<PlatformFile> files, String folder) async {
+  Future<List<String>> uploadMultipleFiles(
+      List<PlatformFile> files, String folder) async {
     final urls = <String>[];
     for (final file in files) {
       final url = await uploadFile(file, folder);

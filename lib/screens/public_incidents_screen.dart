@@ -49,7 +49,8 @@ class _PublicIncidentsScreenState extends State<PublicIncidentsScreen> {
           builder: (context, setModalState) => Container(
             decoration: BoxDecoration(
               color: theme.colorScheme.surface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(24)),
             ),
             padding: EdgeInsets.only(
               bottom: MediaQuery.of(context).viewInsets.bottom,
@@ -112,7 +113,8 @@ class _PublicIncidentsScreenState extends State<PublicIncidentsScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final files = await _storageService.pickMultipleImages();
+                            final files =
+                                await _storageService.pickMultipleImages();
                             if (files.isNotEmpty) {
                               setModalState(() => selectedFiles.addAll(files));
                             }
@@ -132,7 +134,8 @@ class _PublicIncidentsScreenState extends State<PublicIncidentsScreen> {
                     width: double.infinity,
                     child: ElevatedButton(
                       onPressed: () async {
-                        if (titleController.text.isEmpty || descController.text.isEmpty) {
+                        if (titleController.text.isEmpty ||
+                            descController.text.isEmpty) {
                           return;
                         }
 
@@ -163,26 +166,96 @@ class _PublicIncidentsScreenState extends State<PublicIncidentsScreen> {
     );
   }
 
-  Future<void> _submitIncident(String title, String desc, List<PlatformFile> files) async {
-    final userId = SupabaseConfig.auth.currentUser?.id;
-    if (userId == null) return;
-
-    final position = await LocationService.getCurrentLocation();
-    if (position == null) return;
-
-    final mediaUrls = await _storageService.uploadMultipleFiles(files, 'incidents');
-
-    await _incidentService.createIncident(
-      userId: userId,
-      title: title,
-      description: desc,
-      latitude: position.latitude,
-      longitude: position.longitude,
-      mediaUrls: mediaUrls,
-    );
-
-    _loadIncidents();
+ Future<void> _submitIncident(
+    String title, String desc, List<PlatformFile> files) async {
+  print('🚀 ========== SUBMIT INCIDENT START ==========');
+  
+  final userId = SupabaseConfig.auth.currentUser?.id;
+  final userEmail = SupabaseConfig.auth.currentUser?.email;
+  
+  print('🔐 Current user ID: $userId');
+  print('🔐 Current user email: $userEmail');
+  print('🔐 Is authenticated: ${SupabaseConfig.auth.currentUser != null}');
+  
+  if (userId == null) {
+    print('❌ No user logged in - aborting');
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please sign in to report incidents'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+    }
+    return;
   }
+
+  print('📍 Getting location...');
+  final position = await LocationService.getCurrentLocation();
+  if (position == null) {
+    print('❌ Could not get location - aborting');
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to get location'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+    }
+    return;
+  }
+  print('✅ Location: ${position.latitude}, ${position.longitude}');
+
+  // Show loading indicator
+  if (mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Submitting incident...')),
+    );
+  }
+
+  print('📷 Uploading ${files.length} files...');
+  final mediaUrls =
+      await _storageService.uploadMultipleFiles(files, 'incidents');
+  print('✅ Uploaded ${mediaUrls.length} files: $mediaUrls');
+
+  print('📝 Creating incident...');
+  final result = await _incidentService.createIncident(
+    userId: userId,
+    title: title,
+    description: desc,
+    latitude: position.latitude,
+    longitude: position.longitude,
+    mediaUrls: mediaUrls,
+  );
+
+  print('🏁 Result: ${result != null ? "SUCCESS" : "FAILED"}');
+  print('🚀 ========== SUBMIT INCIDENT END ==========');
+
+  if (result != null) {
+    // Add a small delay to ensure database replication
+    await Future.delayed(const Duration(milliseconds: 500));
+    await _loadIncidents();
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Incident reported successfully!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
+  } else {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Failed to submit incident - check console logs'),
+          backgroundColor: Colors.red,
+          duration: Duration(seconds: 4),
+        ),
+      );
+    }
+  }
+}
 
   @override
   Widget build(BuildContext context) {
@@ -192,7 +265,8 @@ class _PublicIncidentsScreenState extends State<PublicIncidentsScreen> {
       appBar: AppBar(
         title: Text(
           'Public Incidents',
-          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+          style:
+              theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
         ),
         backgroundColor: theme.appBarTheme.backgroundColor,
         elevation: 0,
@@ -204,7 +278,9 @@ class _PublicIncidentsScreenState extends State<PublicIncidentsScreen> {
         ],
       ),
       body: _isLoading
-          ? Center(child: CircularProgressIndicator(color: theme.colorScheme.primary))
+          ? Center(
+              child:
+                  CircularProgressIndicator(color: theme.colorScheme.primary))
           : RefreshIndicator(
               onRefresh: _loadIncidents,
               child: _incidents.isEmpty
@@ -212,7 +288,10 @@ class _PublicIncidentsScreenState extends State<PublicIncidentsScreen> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.public, size: 64, color: theme.colorScheme.onSurface.withValues(alpha: 0.3)),
+                          Icon(Icons.public,
+                              size: 64,
+                              color: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.3)),
                           const SizedBox(height: 16),
                           Text(
                             'No incidents reported yet',
@@ -235,7 +314,8 @@ class _PublicIncidentsScreenState extends State<PublicIncidentsScreen> {
         onPressed: _showContributeDialog,
         backgroundColor: theme.colorScheme.primary,
         icon: Icon(Icons.add, color: theme.colorScheme.onPrimary),
-        label: Text('Contribute', style: TextStyle(color: theme.colorScheme.onPrimary)),
+        label: Text('Contribute',
+            style: TextStyle(color: theme.colorScheme.onPrimary)),
       ),
     );
   }
@@ -274,7 +354,8 @@ class _IncidentCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                Icon(Icons.location_on, size: 16, color: theme.colorScheme.primary),
+                Icon(Icons.location_on,
+                    size: 16, color: theme.colorScheme.primary),
               ],
             ),
             const SizedBox(height: 8),
@@ -317,7 +398,8 @@ class _IncidentCard extends StatelessWidget {
                   onPressed: () async {
                     final userId = SupabaseConfig.auth.currentUser?.id;
                     if (userId != null) {
-                      await incidentService.downvoteIncident(incident.id, userId);
+                      await incidentService.downvoteIncident(
+                          incident.id, userId);
                       onVote();
                     }
                   },
